@@ -47,12 +47,12 @@ This POC uses a **public edge, private core** pattern:
 Required Terraform version must support S3 backend `use_lockfile = true`.
 
 Declare the required Terraform version explicitly.
+The bootstrap module must take `terraform_state_bucket_name` as an input variable and must not hardcode the final bucket name.
 
 **Bootstrap module:**
 ```hcl
 # bootstrap/main.tf
 # Only run this once for a new AWS account/environment to bootstrap the S3 backend.
-The bootstrap module must take `terraform_state_bucket_name` as an input variable and must not hardcode the final bucket name.
         
 resource "aws_s3_bucket" "terraform_state" {
   bucket = "agilenoir-terraform-state-<account-id>-<region>-<environment>"
