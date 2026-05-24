@@ -1,0 +1,22 @@
+{
+  "realm": "agilenoir",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "agilenoir-api",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "webOrigins": ["*"]
+    }
+  ],
+  "users": [
+    {
+      "username": "testuser",
+      "enabled": true,
+      "email": "testuser@example.com",
+      "firstName": "Test",
+      "lastName": "User"
+    }
+  ]
+}

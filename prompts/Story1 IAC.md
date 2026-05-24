@@ -11,7 +11,6 @@ This POC uses a **public edge, private core** pattern:
 - Private core: Spring Boot runtime and Keycloak tasks in private subnets
 - API Gateway reaches private backend via VPC Link
 - This POC uses the domain that is managed through Route53 called podsages.com
-- 
 ---
 
 ## Repository Structure
