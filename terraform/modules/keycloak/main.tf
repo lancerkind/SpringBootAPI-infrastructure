@@ -117,6 +117,16 @@ resource "aws_lb" "keycloak" {
   }
 }
 
+resource "aws_security_group_rule" "keycloak_tasks_health_check_from_alb" {
+  type                     = "ingress"
+  from_port                = 9000
+  to_port                  = 9000
+  protocol                 = "tcp"
+  security_group_id        = var.keycloak_tasks_sg_id
+  source_security_group_id = var.keycloak_alb_sg_id
+  description              = "Allow Keycloak ALB health checks to ECS tasks on port 9000"
+}
+
 resource "aws_lb_target_group" "keycloak" {
   name        = "${var.project_name}-keycloak-tg-${var.environment}"
   port        = 8080
@@ -125,8 +135,8 @@ resource "aws_lb_target_group" "keycloak" {
   target_type = "ip"
 
   health_check {
-    path                = "/health/live"
-    port                = "8080"
+    path                = "/health/ready"
+    port                = "9000"
     protocol            = "HTTP"
     matcher             = "200-399"
     interval            = 30
@@ -307,10 +317,11 @@ resource "aws_wafv2_ip_set" "allowed_admins" {
   addresses          = var.allowed_admin_cidrs
 }
 
-resource "aws_wafv2_web_acl_association" "keycloak" {
-  resource_arn = aws_lb.keycloak.arn
-  web_acl_arn  = aws_wafv2_web_acl.keycloak.arn
-}
+# Turned off for now for troubleshooting
+# resource "aws_wafv2_web_acl_association" "keycloak" {
+#   resource_arn = aws_lb.keycloak.arn
+#   web_acl_arn  = aws_wafv2_web_acl.keycloak.arn
+# }
 
 # ECS
 resource "aws_ecs_cluster" "main" {
@@ -326,19 +337,25 @@ resource "aws_ecs_task_definition" "keycloak" {
   family                   = "${var.project_name}-keycloak-${var.environment}"
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
-  cpu                      = 512
-  memory                   = 1024
+  cpu                      = 2048
+  memory                   = 4096
   execution_role_arn       = aws_iam_role.ecs_task_execution_role.arn
 
   container_definitions = jsonencode([
     {
-      name  = "keycloak"
-      image = "quay.io/keycloak/keycloak:26.1.0"
-      command = ["start-dev", "--import-realm"]
+      name    = "keycloak"
+      image   = "quay.io/keycloak/keycloak:26.1.0"
+      #command = ["start-dev", "--import-realm"]
+      command = ["start"]
       portMappings = [
         {
           containerPort = 8080
           hostPort      = 8080
+          protocol      = "tcp"
+        },
+        {
+          containerPort = 9000
+          hostPort      = 9000
           protocol      = "tcp"
         }
       ]
@@ -347,7 +364,15 @@ resource "aws_ecs_task_definition" "keycloak" {
         { name = "KC_BOOTSTRAP_ADMIN_PASSWORD", value = var.keycloak_admin_password },
         { name = "KC_PROXY_HEADERS", value = "xforwarded" },
         { name = "KC_HTTP_ENABLED", value = "true" },
-        { name = "KC_HOSTNAME", value = var.domain_name }
+        { name = "KC_HOSTNAME", value = var.domain_name },
+        # JVM settings for 2048vCPU and 4096mem
+        { name = "JAVA_OPTS", value = "-Xms1024m -Xmx1024m" },
+        # run healthchecks on port 8080 per AWS standard
+        { name = "KC_HTTP_ENABLED", value = "true" },
+        { name = "KC_HTTP_PORT", value = "8080" },
+        { name = "KC_HEALTH_ENABLED", value = "true" },
+        { name = "KC_METRICS_ENABLED", value = "true" },
+        { name = "KC_HTTP_MANAGEMENT_HEALTH_ENABLED", value = "false" } # false per internet advice.
       ]
       user = "root" # To be able to read /mnt/realm-export.json if mounted
       logConfiguration = {
@@ -368,6 +393,7 @@ resource "aws_ecs_service" "keycloak" {
   task_definition = aws_ecs_task_definition.keycloak.arn
   desired_count   = 1
   launch_type     = "FARGATE"
+  health_check_grace_period_seconds = 300
 
   depends_on = [
     aws_lb_listener.keycloak_https,

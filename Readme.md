@@ -94,28 +94,47 @@ After a successful apply, Terraform will output the following URLs:
 
 ## Troubleshooting Guide
 
-### 1. Keycloak Admin Console "403 Forbidden"
+### Keycloak Admin Console "403 Forbidden"
 - **Cause**: Your current IP address is not in the `allowed_admin_cidrs` variable, or the WAF is blocking the request.
 - **Solution**: Check your public IP and ensure it's added to the `allowed_admin_cidrs` list in Terraform. Re-apply the configuration.
 
-### 2. API Gateway "401 Unauthorized" or "403 Forbidden"
+### API Gateway "401 Unauthorized" or "403 Forbidden"
 - **Cause**: The JWT token is missing, expired, or issued by an untrusted provider.
 - **Solution**: 
     - Ensure you are sending a valid `Authorization: Bearer <token>` header.
     - Verify the token was issued by `https://auth.podsages.com/realms/agilenoir`.
     - Check if the `audience` in the token matches the expected client ID (`agilenoir-api`).
 
-### 3. API Gateway "503 Service Unavailable" or "504 Gateway Timeout"
+### Browser gets 502 "Bad Gateway" when visiting Keycloak admin console
+- **Cause**: If health checks fail for Keycloak, ECS will restart the container and so your session gets interrupted.
+- **Solution**:
+  - Check that container has enough resources to respond in a timely manner.
+  - Check connectivity between internet gateway and keycloak.
+
+### API Gateway "503 Service Unavailable" or "504 Gateway Timeout"
 - **Cause**: API Gateway cannot reach the backend Spring Boot app via the VPC Link, or the app is down.
 - **Solution**:
     - Check the Elastic Beanstalk environment health in the AWS Console.
     - Verify that the Spring Boot app is listening on the correct port (default `8080`).
     - Ensure the Security Groups allow traffic from the `sg_vpc_link` to the `sg_app_lb`.
 
-### 4. Terraform Backend Locking Issues
+### Terraform Backend Locking Issues
 - **Cause**: A previous Terraform run was interrupted, leaving a lock in the S3 bucket/DynamoDB.
 - **Solution**: If you are sure no other process is running, use `terraform force-unlock <LOCK_ID>`.
 
-### 5. Elastic Beanstalk Deployment Failures
+### Elastic Beanstalk Deployment Failures
 - **Cause**: The `backend/app.jar` is missing or corrupted.
 - **Solution**: Ensure the JAR file exists at the correct path and is a valid executable JAR for Java 25. Check EB logs via the AWS CLI or Console.
+ 
+
+# WIP
+## I couldn't get keycloak health check interface on port 8080 so I have just changed the terraform plan to use port
+9000 instead. I did this by opening the security group in front of keycloak. I didn't creat an internet ingress so I still
+will not be able to hit it from the internet, but the ALB should be able to hit it.
+experiment and see if passes healthchecks: this worked!!!
+## Next steps:
+- document what I did in troubleshooting for future ops people.
+- cleanup the ECS environment that I left in place for putting Keycloak healthchecks on 8080 (which were ineffective.)
+- turn WAF back on
+- cut in half the size of the ECS container host.
+- experiment with terraform destroy and see if I can re-create everything.
