@@ -126,6 +126,13 @@ resource "aws_elastic_beanstalk_environment" "env" {
     value     = "application"
   }
 
+  # SpringBoot will work with t3.micro but it takes 12 minutes to get going and so health checks fail for a while.
+  setting {
+    namespace = "aws:autoscaling:launchconfiguration"
+    name      = "InstanceType"
+    value     = "t3.medium"
+  }
+
   setting {
     namespace = "aws:autoscaling:launchconfiguration"
     name      = "IamInstanceProfile"
@@ -144,6 +151,7 @@ resource "aws_elastic_beanstalk_environment" "env" {
     value     = var.app_lb_sg_id
   }
 
+  # Health check related blocks
   setting {
     namespace = "aws:elasticbeanstalk:environment:process:default"
     name      = "HealthCheckPath"
@@ -165,7 +173,7 @@ resource "aws_elastic_beanstalk_environment" "env" {
   setting {
     namespace = "aws:elasticbeanstalk:application:environment"
     name      = "SERVER_PORT"
-    value     = "8080"
+    value     = "5000"
   }
 
   version_label = aws_elastic_beanstalk_application_version.latest.name

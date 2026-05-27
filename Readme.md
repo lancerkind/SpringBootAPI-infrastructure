@@ -159,15 +159,13 @@ After a successful apply, Terraform will output the following URLs:
 - **Solution**: Ensure the JAR file exists at the correct path and is a valid executable JAR for Java 25. Check EB logs via the AWS CLI or Console.
  
 
-# WIP
-## I couldn't get keycloak health check interface on port 8080 so I have just changed the terraform plan to use port
+# Notes:
+- I couldn't get keycloak health check interface on port 8080 so I have just changed the terraform plan to use port
 9000 instead. I did this by opening the security group in front of keycloak. I didn't creat an internet ingress so I still
-will not be able to hit it from the internet, but the ALB should be able to hit it.
-experiment and see if passes healthchecks: this worked!!!
-## Next steps:
-- get SpringBoot health check to pass: I just updated the terraform plan as AI advised a few more changes to the beanstalk 
-plan. I ran terraform apply. Look and see if it worked.   <XXXXX Here
+will not be able to hit it from the internet, but the ALB can hit it.
 
+# WIP
+## Next steps:
 - turn WAF back on
 - cut in half the size of the ECS container host.
 - experiment with terraform destroy and see if I can re-create everything.

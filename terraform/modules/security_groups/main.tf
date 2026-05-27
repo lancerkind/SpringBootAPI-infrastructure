@@ -19,10 +19,14 @@ variable "keycloak_port" {
   default     = 8080
 }
 
-variable "springboot_port" {
+# I believe I can git rid of the below as:
+# - I could just work with the default security group that
+# beanstalk provids. Though I'm unsure as I'm not a standard web app
+# but a private API.
+variable "beanstalk_reverse_proxy_port" {
   description = "Port Spring Boot is listening on"
   type        = number
-  default     = 8080
+  default     = 80
 }
 
 # sg_keycloak_alb (public)
@@ -139,8 +143,8 @@ resource "aws_security_group" "springboot_app" {
   vpc_id      = var.vpc_id
 
   ingress {
-    from_port       = var.springboot_port
-    to_port         = var.springboot_port
+    from_port       = var.beanstalk_reverse_proxy_port
+    to_port         = var.beanstalk_reverse_proxy_port
     protocol        = "tcp"
     security_groups = [aws_security_group.app_lb.id]
   }
