@@ -343,8 +343,8 @@ resource "aws_ecs_task_definition" "keycloak" {
 
   container_definitions = jsonencode([
     {
-      name    = "keycloak"
-      image   = "quay.io/keycloak/keycloak:26.1.0"
+      name  = "keycloak"
+      image = "quay.io/keycloak/keycloak:26.1.0"
       #command = ["start-dev", "--import-realm"]
       command = ["start"]
       portMappings = [
@@ -363,16 +363,9 @@ resource "aws_ecs_task_definition" "keycloak" {
         { name = "KC_BOOTSTRAP_ADMIN_USERNAME", value = "admin" },
         { name = "KC_BOOTSTRAP_ADMIN_PASSWORD", value = var.keycloak_admin_password },
         { name = "KC_PROXY_HEADERS", value = "xforwarded" },
-        { name = "KC_HTTP_ENABLED", value = "true" },
         { name = "KC_HOSTNAME", value = var.domain_name },
         # JVM settings for 2048vCPU and 4096mem
         { name = "JAVA_OPTS", value = "-Xms1024m -Xmx1024m" },
-        # run healthchecks on port 8080 per AWS standard
-        { name = "KC_HTTP_ENABLED", value = "true" },
-        { name = "KC_HTTP_PORT", value = "8080" },
-        { name = "KC_HEALTH_ENABLED", value = "true" },
-        { name = "KC_METRICS_ENABLED", value = "true" },
-        { name = "KC_HTTP_MANAGEMENT_HEALTH_ENABLED", value = "false" } # false per internet advice.
       ]
       user = "root" # To be able to read /mnt/realm-export.json if mounted
       logConfiguration = {
@@ -388,11 +381,11 @@ resource "aws_ecs_task_definition" "keycloak" {
 }
 
 resource "aws_ecs_service" "keycloak" {
-  name            = "${var.project_name}-keycloak-${var.environment}"
-  cluster         = aws_ecs_cluster.main.id
-  task_definition = aws_ecs_task_definition.keycloak.arn
-  desired_count   = 1
-  launch_type     = "FARGATE"
+  name                              = "${var.project_name}-keycloak-${var.environment}"
+  cluster                           = aws_ecs_cluster.main.id
+  task_definition                   = aws_ecs_task_definition.keycloak.arn
+  desired_count                     = 1
+  launch_type                       = "FARGATE"
   health_check_grace_period_seconds = 300
 
   depends_on = [

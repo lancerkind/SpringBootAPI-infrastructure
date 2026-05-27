@@ -5,10 +5,10 @@ terraform {
   required_version = ">= 1.10.0"
   backend "s3" {
     # Bucket name should be provided via -backend-config or hardcoded here after bootstrap
-    bucket         = "springboot-api-poc-tf-state"
-    key            = "terraform.tfstate"
-    region         = "us-east-1"
-    use_lockfile   = true
+    bucket       = "springboot-api-poc-tf-state"
+    key          = "terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
   }
   required_providers {
     aws = {
@@ -41,7 +41,7 @@ module "keycloak" {
   public_subnet_ids       = module.networking.public_subnet_ids
   private_subnet_ids      = module.networking.private_service_subnet_ids
   keycloak_alb_sg_id      = module.security_groups.keycloak_alb_sg_id
-  keycloak_tasks_sg_id     = module.security_groups.keycloak_tasks_sg_id
+  keycloak_tasks_sg_id    = module.security_groups.keycloak_tasks_sg_id
   project_name            = var.project_name
   environment             = var.environment
   domain_name             = var.keycloak_domain_name
@@ -62,7 +62,7 @@ module "beanstalk" {
   environment            = var.environment
   app_jar_path           = var.app_jar_path
   keycloak_issuer_uri    = "${module.keycloak.keycloak_url}/realms/agilenoir"
-  api_gateway_url        = module.api_gateway.api_custom_domain_url
+  api_gateway_url        = "https://${var.api_domain_name}"
 }
 
 module "api_gateway" {
@@ -77,4 +77,5 @@ module "api_gateway" {
   api_domain_name        = var.api_domain_name
   hosted_zone_id         = var.hosted_zone_id
   create_certificate     = var.create_certificate
+  certificate_arn         = var.certificate_arn
 }

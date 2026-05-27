@@ -170,12 +170,22 @@ resource "aws_apigatewayv2_integration" "beanstalk" {
   #   detailed_metrics_enabled = false
   #   http_method              = "ANY"
   # }
-  
+
   payload_format_version = "1.0"
+  integration_method     = "ANY"
 }
 
 # Routes
-resource "aws_apigatewayv2_route" "default" {
+resource "aws_apigatewayv2_route" "root" {
+  api_id    = aws_apigatewayv2_api.main.id
+  route_key = "ANY /"
+  target    = "integrations/${aws_apigatewayv2_integration.beanstalk.id}"
+
+  authorization_type = "JWT"
+  authorizer_id      = aws_apigatewayv2_authorizer.keycloak.id
+}
+
+resource "aws_apigatewayv2_route" "proxy" {
   api_id    = aws_apigatewayv2_api.main.id
   route_key = "ANY /{proxy+}"
   target    = "integrations/${aws_apigatewayv2_integration.beanstalk.id}"

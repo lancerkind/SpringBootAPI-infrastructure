@@ -55,18 +55,9 @@ terraform apply
 ```
 *Note: Note the bucket name created; you may need to provide it during the main `terraform init`.*
 
-### 2. Main Infrastructure Deployment
+### 2. Required Variables
 
-```bash
-cd ../terraform
-terraform init -backend-config="bucket=<YOUR_BOOTSTRAP_BUCKET_NAME>"
-terraform plan
-terraform apply
-```
-
-### 3. Required Variables
-
-Ensure you provide the following variables (via a `.tfvars` file or environment variables--Don't check your secrets 
+Ensure you provide the following variables (via a `.tfvars` file or environment variables--Don't check your secrets
 in the .tfvars into source control!):
 
 - `keycloak_admin_password`: Admin password for the Keycloak console.
@@ -75,6 +66,47 @@ in the .tfvars into source control!):
 - `hosted_zone_id`: The ID of your Route53 hosted zone.
 
 If you want to go deep on how the above are used see [API Security Explaination](API Security Explaination.md).
+
+
+### 3. Main Infrastructure Deployment
+This plan is a little janky as there are some circular dependencies yet to be worked it.  So do the following 
+knowing it will error at the end.
+
+#### run main plan
+```bash
+cd ../terraform
+terraform init -backend-config="bucket=<YOUR_BOOTSTRAP_BUCKET_NAME>"
+terraform plan
+terraform apply
+```
+It will error with the following because I've yet to work out how to get keycloak configured in the plan:
+```
+ Error: creating API Gateway v2 Authorizer (keycloak-authorizer): operation error ApiGatewayV2: CreateAuthorizer, https response error StatusCode: 400, RequestID: a43ebed3-2fdd-4874-b066-4ab91414b285, BadRequestException: Caught exception when connecting to https://auth.podluminary.com/realms/agilenoir/.well-known/openid-configuration for issuer https://auth.podluminary.com/realms/agilenoir. Please try again later. Error: Invalid issuer: https://auth.podluminary.com/realms/agilenoir. Issuer must have a valid discovery endpoint ended with '/.well-known/openid-configuration'
+│ 
+│   with module.api_gateway.aws_apigatewayv2_authorizer.keycloak,
+│   on modules/api_gateway/main.tf line 149, in resource "aws_apigatewayv2_authorizer" "keycloak":
+│  149: resource "aws_apigatewayv2_authorizer" "keycloak" {
+```
+#### Configure Keycloak
+Log into keycloak's admin console (usually auth.<something or another>.com), click on the realm selecter beneath the 
+hamburger menu, click creat realm, and upload and import the realm configuration from `terraform/modules/keycloak/realm.json`.  
+This will create the realm and client configuration needed for the API Gateway authorizer.
+
+You can use a curl to see if the url is now being served so that the api gateway can use it.
+*Note* you'll need to change the urls for your domain as I'm using "podluminary.com".
+Use whatever domain you put into your tfvars file.
+
+```bash
+curl -i https://auth.podluminary.com/realms/agilenoir/.well-known/openid-configuration
+```
+
+#### Run the rest of the plan
+The module that failed would be the api_gateway module.  You could run that one module or run it all like the following.
+
+```bash
+terrform apply
+```
+And this time there should be no errors.
 
 ## Operating the Infrastructure
 
@@ -133,8 +165,9 @@ After a successful apply, Terraform will output the following URLs:
 will not be able to hit it from the internet, but the ALB should be able to hit it.
 experiment and see if passes healthchecks: this worked!!!
 ## Next steps:
-- document what I did in troubleshooting for future ops people.
-- cleanup the ECS environment that I left in place for putting Keycloak healthchecks on 8080 (which were ineffective.)
+- get SpringBoot health check to pass: I just updated the terraform plan as AI advised a few more changes to the beanstalk 
+plan. I ran terraform apply. Look and see if it worked.   <XXXXX Here
+
 - turn WAF back on
 - cut in half the size of the ECS container host.
 - experiment with terraform destroy and see if I can re-create everything.

@@ -112,7 +112,7 @@ resource "aws_security_group" "app_lb" {
     protocol        = "tcp"
     security_groups = [aws_security_group.vpc_link.id]
   }
-  
+
   ingress {
     from_port       = 443
     to_port         = 443

@@ -1,12 +1,15 @@
 {
+  "id": "agilenoir",
   "realm": "agilenoir",
   "enabled": true,
   "clients": [
     {
       "clientId": "agilenoir-api",
       "enabled": true,
+      "protocol": "openid-connect",
       "publicClient": true,
       "directAccessGrantsEnabled": true,
+      "redirectUris": ["*"],
       "webOrigins": ["*"]
     }
   ],
@@ -15,8 +18,17 @@
       "username": "testuser",
       "enabled": true,
       "email": "testuser@example.com",
+      "emailVerified": true,
       "firstName": "Test",
-      "lastName": "User"
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "testpassword",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-agilenoir"]
     }
   ]
 }

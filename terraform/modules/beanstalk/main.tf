@@ -53,7 +53,7 @@ variable "api_gateway_url" {
 
 # S3 bucket for Beanstalk application versions
 resource "aws_s3_bucket" "app_versions" {
-  bucket = "${var.project_name}-app-versions-${var.environment}"
+  bucket        = "${var.project_name}-app-versions-${var.environment}"
   force_destroy = true
 }
 
@@ -71,7 +71,7 @@ resource "aws_elastic_beanstalk_application" "app" {
 }
 
 resource "aws_elastic_beanstalk_application_version" "latest" {
-  name        = "${var.project_name}-version-${var.environment}-${formatdate("YYYYMMDDhhmmss", timestamp())}"
+  name        = "${var.project_name}-version-${var.environment}-${filemd5(var.app_jar_path)}"
   application = aws_elastic_beanstalk_application.app.name
   description = "Application version from terraform"
   bucket      = aws_s3_bucket.app_versions.id
@@ -83,6 +83,18 @@ resource "aws_elastic_beanstalk_environment" "env" {
   name                = "${var.project_name}-env-${var.environment}"
   application         = aws_elastic_beanstalk_application.app.name
   solution_stack_name = "64bit Amazon Linux 2023 v4.12.0 running Corretto 25"
+
+  depends_on = [
+    aws_iam_role_policy_attachment.beanstalk_managed_updates,
+    aws_iam_role_policy_attachment.beanstalk_enhanced_health,
+    aws_iam_role_policy_attachment.beanstalk_web_tier
+  ]
+
+  setting {
+    namespace = "aws:elasticbeanstalk:environment"
+    name      = "ServiceRole"
+    value     = aws_iam_role.beanstalk_service.name
+  }
 
   setting {
     namespace = "aws:ec2:vpc"
@@ -133,6 +145,12 @@ resource "aws_elastic_beanstalk_environment" "env" {
   }
 
   setting {
+    namespace = "aws:elasticbeanstalk:environment:process:default"
+    name      = "HealthCheckPath"
+    value     = "/actuator/health"
+  }
+
+  setting {
     namespace = "aws:elasticbeanstalk:application:environment"
     name      = "KEYCLOAK_ISSUER_URI"
     value     = var.keycloak_issuer_uri
@@ -153,6 +171,39 @@ resource "aws_elastic_beanstalk_environment" "env" {
   version_label = aws_elastic_beanstalk_application_version.latest.name
 }
 
+# IAM Role for Elastic Beanstalk service
+resource "aws_iam_role" "beanstalk_service" {
+  name = "${var.project_name}-beanstalk-service-role-${var.environment}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "elasticbeanstalk.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "beanstalk_managed_updates" {
+  role       = aws_iam_role.beanstalk_service.name
+  policy_arn = "arn:aws:iam::aws:policy/AWSElasticBeanstalkManagedUpdatesCustomerRolePolicy"
+}
+
+resource "aws_iam_role_policy_attachment" "beanstalk_enhanced_health" {
+  role       = aws_iam_role.beanstalk_service.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSElasticBeanstalkEnhancedHealth"
+}
+
+resource "aws_iam_role_policy_attachment" "beanstalk_web_tier" {
+  role       = aws_iam_role.beanstalk_ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AWSElasticBeanstalkWebTier"
+}
+
 # IAM Role for Beanstalk EC2 instances
 resource "aws_iam_role" "beanstalk_ec2" {
   name = "${var.project_name}-beanstalk-ec2-role-${var.environment}"
@@ -171,29 +222,17 @@ resource "aws_iam_role" "beanstalk_ec2" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "beanstalk_web_tier" {
-  role       = aws_iam_role.beanstalk_ec2.name
-  policy_arn = "arn:aws:iam::aws:policy/AWSElasticBeanstalkWebTier"
-}
 
-resource "aws_iam_role_policy_attachment" "beanstalk_worker_tier" {
-  role       = aws_iam_role.beanstalk_ec2.name
-  policy_arn = "arn:aws:iam::aws:policy/AWSElasticBeanstalkWorkerTier"
-}
-
-resource "aws_iam_role_policy_attachment" "beanstalk_multicontainer_docker" {
-  role       = aws_iam_role.beanstalk_ec2.name
-  policy_arn = "arn:aws:iam::aws:policy/AWSElasticBeanstalkMulticontainerDocker"
-}
 
 resource "aws_iam_instance_profile" "beanstalk_ec2" {
   name = "${var.project_name}-beanstalk-ec2-profile-${var.environment}"
   role = aws_iam_role.beanstalk_ec2.name
 }
 
-output "beanstalk_load_balancer_arn" {
-  value = aws_elastic_beanstalk_environment.env.load_balancers[0]
-}
+# delete the below statement if seems useless
+# output "beanstalk_load_balancer_arn" {
+#   value = aws_elastic_beanstalk_environment.env.load_balancers[0]
+# }
 
 data "aws_lb" "beanstalk_alb" {
   arn = aws_elastic_beanstalk_environment.env.load_balancers[0]
@@ -206,6 +245,5 @@ data "aws_lb_listener" "beanstalk_http" {
 }
 
 output "beanstalk_listener_arn" {
-  #value = length(data.aws_lb_listener.beanstalk_listeners.arn) > 0 ? tolist(data.aws_lb_listeners.beanstalk_listeners.arn)[0] : ""
   value = data.aws_lb_listener.beanstalk_http.arn
 }
